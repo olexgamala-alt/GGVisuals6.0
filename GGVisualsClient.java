@@ -9,7 +9,10 @@ import java.util.Set;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.resource.ResourceManagerHelper;
 import net.fabricmc.fabric.api.resource.ResourcePackActivationType;
+import java.util.ArrayList;
+import java.util.List;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.packs.repository.PackRepository;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.minecraft.client.gui.GuiGraphics;
@@ -29,6 +32,8 @@ public final class GGVisualsClient implements ClientModInitializer {
     private static Snapshot snapshot;
     private static GlGfx gfx;
     private static boolean failed, leftDown, rightDown;
+    private static int lastGlint = -1;
+    private static final String[] GLINT_PACKS = {"glint_blue", "glint_red", "glint_green", "glint_yellow", "glint_white"};
     private static final Set<Integer> held = new HashSet<>();
 
     @Override
@@ -49,6 +54,7 @@ public final class GGVisualsClient implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             if (mc.screen instanceof TitleScreen && !failed) mc.setScreen(new GGScreen(App.Screen.MENU));
             tools.tick();
+            syncGlintPack(mc);
         });
         AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
             if (level.isClientSide() && player == Minecraft.getInstance().player && entity instanceof LivingEntity) {
@@ -57,6 +63,44 @@ public final class GGVisualsClient implements ClientModInitializer {
             }
             return InteractionResult.PASS;
         });
+    }
+
+
+    private static void syncGlintPack(Minecraft mc) {
+        if (app == null || mc.options == null || mc.getOverlay() != null) return;
+        int want = app.on("hands") ? app.choice("hands", "glint") : 0;
+        if (lastGlint == -1) {
+            lastGlint = want;
+            if (want == 0) return;
+        } else if (want == lastGlint) {
+            return;
+        }
+        lastGlint = want;
+        try {
+            PackRepository repo = mc.getResourcePackRepository();
+            repo.reload();
+            List<String> selected = new ArrayList<>(repo.getSelectedIds());
+            boolean changed = selected.removeIf(id -> id.startsWith("ggvisuals:glint_") || id.equals("glint_blue")
+                    || id.equals("glint_red") || id.equals("glint_green") || id.equals("glint_yellow") || id.equals("glint_white"));
+            if (want > 0 && want <= GLINT_PACKS.length) {
+                String packName = GLINT_PACKS[want - 1];
+                String match = null;
+                for (String avail : repo.getAvailableIds()) {
+                    if (avail.equals("ggvisuals:" + packName) || avail.endsWith(":" + packName) || avail.equals(packName)) {
+                        match = avail;
+                        break;
+                    }
+                }
+                if (match != null && !selected.contains(match)) {
+                    selected.add(match);
+                    changed = true;
+                }
+            }
+            if (changed) {
+                repo.setSelected(selected);
+                mc.options.updateResourcePacks(repo);
+            }
+        } catch (Throwable ignored) { }
     }
 
     public static void playHitSound() {

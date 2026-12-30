@@ -125,7 +125,11 @@ public final class Feature {
                 .slider("x", -150, 150, 0, "X", "X", "X")
                 .slider("y", -150, 150, 0, "Y", "Y", "Y")
                 .slider("scale", 30, 220, 100, "Масштаб", "Масштаб", "Scale")
-                .note("Чари оновлено на синій блиск", "Чары обновлены на синий блеск", "Blue enchant glint built-in"));
+                .choice("glint", l("Сяйво чар", "Сияние чар", "Glint"),
+                        l("Стандарт", "Стандарт", "Vanilla"), l("Синій", "Синий", "Blue"),
+                        l("Червоний", "Красный", "Red"), l("Зелений", "Зелёный", "Green"),
+                        l("Жовтий", "Жёлтый", "Yellow"), l("Білий", "Белый", "White"))
+                .note("Перемикає колір чар одразу з меню", "Переключает цвет чар прямо из меню", "Switches glint live from menu"));
 
         // TOOLS
         f.add(of(Column.TOOLS, "autosprint", "AutoSprint", true).choice("mode", l("Режим", "Режим", "Mode"),
