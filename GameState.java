@@ -6,7 +6,7 @@ import java.util.List;
 /** Per-frame snapshot of the game, filled by the platform. */
 public final class GameState {
     public record Item(String name, String itemId, String slot, float durability) {}
-    public record InvSlot(String itemId, int count) {}
+    public record InvSlot(String itemId, String name, int count) {}
     public record Effect(String name, int level, int seconds) {}
     public record Cooldown(String name, String itemId, float left) {}
     public record Target(String name, float health, float maxHealth, int armor, int ping) {}

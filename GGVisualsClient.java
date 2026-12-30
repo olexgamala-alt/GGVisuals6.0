@@ -7,7 +7,13 @@ import dev.ggvisuals.core.Keys;
 import java.util.HashSet;
 import java.util.Set;
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.resource.ResourceManagerHelper;
+import net.fabricmc.fabric.api.resource.ResourcePackActivationType;
+import net.minecraft.resources.Identifier;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.world.item.ItemStack;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
@@ -31,6 +37,15 @@ public final class GGVisualsClient implements ClientModInitializer {
         app.cfg.remove("acc.active"); // the game starts with the launcher account again
         tools = new Tools(app);
         snapshot = new Snapshot();
+        HudRenderCallback.EVENT.register((graphics, deltaTracker) -> renderInventoryItems(graphics));
+
+        FabricLoader.getInstance().getModContainer("ggvisuals").ifPresent(mod -> {
+            for (String p : new String[]{"glint_blue", "glint_red", "glint_green", "glint_yellow", "glint_white"}) {
+                ResourceManagerHelper.registerBuiltinResourcePack(
+                        Identifier.fromNamespaceAndPath("ggvisuals", p), mod, ResourcePackActivationType.NORMAL);
+            }
+        });
+
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             if (mc.screen instanceof TitleScreen && !failed) mc.setScreen(new GGScreen(App.Screen.MENU));
             tools.tick();
@@ -62,6 +77,62 @@ public final class GGVisualsClient implements ClientModInitializer {
             case 4 -> 1.31f;  // 21:9
             default -> Math.max(0.55f, Math.min(1.65f, 100f / Math.max(40f, app.value("stretch", "value"))));
         };
+    }
+
+
+    private static void renderInventoryItems(GuiGraphics graphics) {
+        if (app == null || failed || !app.on("inventory")) return;
+        if (app.screen != App.Screen.NONE) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || mc.level == null || mc.options.hideGui) return;
+        if (mc.screen != null && !(mc.screen instanceof ChatScreen)) return;
+
+        int invIdx = -1;
+        for (int i = 0; i < dev.ggvisuals.core.Hud.IDS.length; i++) {
+            if ("inventory".equals(dev.ggvisuals.core.Hud.IDS[i])) { invIdx = i; break; }
+        }
+        if (invIdx < 0) return;
+
+        int fw = mc.getWindow().getWidth();
+        int fh = mc.getWindow().getHeight();
+        double guiScale = Math.max(1.0, mc.getWindow().getGuiScale());
+        float unit = Math.max(0.5f, Math.min(fw / 1344f, fh / 756f));
+        float vw = fw / unit;
+        float vh = fh / unit;
+        float k = app.hud.size(invIdx);
+        float pxX = app.hud.x(invIdx) * vw * unit;
+        float pxY = app.hud.y(invIdx) * vh * unit;
+        float sPx = k * unit;
+
+        float cell = 24f, gap = 3f, pad = 10f;
+        // Translucent dark backdrop behind the 9x3 grid slots
+        float gx0 = (pxX) / (float) guiScale;
+        float gy0 = (pxY + 23f * sPx) / (float) guiScale;
+        float gx1 = (pxX + (pad * 2f + 9f * cell + 8f * gap) * sPx) / (float) guiScale;
+        float gy1 = (pxY + (26f + 3f * cell + 2f * gap + pad) * sPx) / (float) guiScale;
+        graphics.fill(Math.round(gx0), Math.round(gy0), Math.round(gx1), Math.round(gy1), 0xB8080C12);
+
+        for (int r = 0; r < 3; r++) {
+            for (int c = 0; c < 9; c++) {
+                int slot = 9 + r * 9 + c;
+                float cx = pxX + (pad + c * (cell + gap)) * sPx;
+                float cy = pxY + (25f + r * (cell + gap)) * sPx;
+                float cs = cell * sPx;
+                int sx0 = Math.round(cx / (float) guiScale);
+                int sy0 = Math.round(cy / (float) guiScale);
+                int sx1 = Math.round((cx + cs) / (float) guiScale);
+                int sy1 = Math.round((cy + cs) / (float) guiScale);
+                graphics.fill(sx0, sy0, sx1, sy1, 0x80101620);
+
+                ItemStack stack = mc.player.getInventory().getItem(slot);
+                if (stack.isEmpty()) continue;
+                // Center real 16x16 Minecraft item texture (with custom resourcepack / sphere / talisman skins!)
+                int ix = Math.round((cx + (cs - 16f * (float) guiScale) / 2f) / (float) guiScale);
+                int iy = Math.round((cy + (cs - 16f * (float) guiScale) / 2f) / (float) guiScale);
+                graphics.renderItem(stack, ix, iy);
+                graphics.renderItemDecorations(mc.font, stack, ix, iy);
+            }
+        }
     }
 
     private static int blend(int a, int b, float t) {

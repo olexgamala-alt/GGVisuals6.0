@@ -409,11 +409,39 @@ final class Views {
         return h;
     }
 
+    private int menuStyle() { return Math.floorMod((int) app.cfg.num("ui.style", 0), 3); }
+    private void cycleMenuStyle() {
+        app.cfg.set("ui.style", (float) ((menuStyle() + 1) % 3));
+        app.cfg.save();
+    }
+    private String menuStyleLabel() {
+        return switch (menuStyle()) {
+            case 1 -> app.tr("Стиль: Темний", "Стиль: Тёмный", "Style: Solid");
+            case 2 -> app.tr("Стиль: Неон", "Стиль: Неон", "Style: Neon");
+            default -> app.tr("Стиль: Скло", "Стиль: Стекло", "Style: Glass");
+        };
+    }
+    private int panelColor() {
+        return switch (menuStyle()) {
+            case 1 -> 0xF511161E;
+            case 2 -> 0xDC0E111E;
+            default -> PANEL;
+        };
+    }
+
     void client(Gfx g, GameState state) {
         float fade = app.anim("fade", 1);
         if (!state.world) background(g);
         g.rect(0, 0, app.vw, app.vh, 0, Theme.alpha(0x05080C, 0.45f * fade));
-        float total = 4 * 250 + 3 * 16, x0 = app.vw / 2 - total / 2, y0 = 56 + (1 - fade) * 16;
+        float total = 4 * 250 + 3 * 16, x0 = app.vw / 2 - total / 2, y0 = 60 + (1 - fade) * 16;
+        // GG Logo Badge + Menu Style switcher at top
+        int acc = app.theme().accent;
+        g.glow(x0, 12, 34, 30, 8, 12, Theme.alpha(acc, menuStyle() == 2 ? 0.65f : 0.30f));
+        g.rect(x0, 12, 34, 30, 8, Theme.alpha(acc, 0.25f));
+        g.border(x0, 12, 34, 30, 8, 1.4f, acc);
+        g.text("GG", x0 + 6.5f, 19, 12.5f, WHITE, true);
+        g.text("GG Visuals", x0 + 44, 17, 16, WHITE, true);
+        button(g, "mstyle", menuStyleLabel(), x0 + total - 134, 11, 134, 32, false, this::cycleMenuStyle);
         Feature.Column[] cols = Feature.Column.values();
         for (int c = 0; c < 4; c++) column(g, c, cols[c], x0 + c * 266, y0);
 
@@ -448,7 +476,9 @@ final class Views {
         maxScroll[c] = Math.max(0, content + 6 - maxH);
         scroll[c] = Math.max(0, Math.min(scroll[c], maxScroll[c]));
 
-        g.rect(x, y, 250, 44 + view, 12, PANEL);
+        if (menuStyle() == 2) g.glow(x, y, 250, 44 + view, 12, 14, Theme.alpha(accent, 0.30f));
+        g.rect(x, y, 250, 44 + view, 12, panelColor());
+        if (menuStyle() == 2) g.border(x, y, 250, 44 + view, 12, 1.2f, Theme.alpha(accent, 0.65f));
         icon(g, col.name(), x + 14, y + 14, 1, accent);
         String title = switch (col) { case VISUALS -> "Visuals"; case TOOLS -> "Tools"; case HUD -> "HUD"; case SOUNDS -> "Sounds"; };
         g.text(title, x + 40, y + 13, 14, WHITE, true);

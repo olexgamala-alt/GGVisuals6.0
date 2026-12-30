@@ -104,6 +104,43 @@ public final class Hud {
         }
     }
 
+    private void drawSphereIcon(Gfx g, String name, float x, float y) {
+        String low = name == null ? "" : name.toLowerCase();
+        int cOuter, cInner;
+        if (low.contains("андромед") || low.contains("andromed")) { cOuter = 0xFF7C3AED; cInner = 0xFFC084FC; }
+        else if (low.contains("пандор") || low.contains("pandor")) { cOuter = 0xFFDB2777; cInner = 0xFFF472B6; }
+        else if (low.contains("титан") || low.contains("titan")) { cOuter = 0xFF2563EB; cInner = 0xFF60A5FA; }
+        else if (low.contains("афін") || low.contains("афин") || low.contains("athen")) { cOuter = 0xFF0D9488; cInner = 0xFF2DD4BF; }
+        else if (low.contains("астре") || low.contains("astr")) { cOuter = 0xFFDC2626; cInner = 0xFFF87171; }
+        else if (low.contains("сатир") || low.contains("satyr")) { cOuter = 0xFF16A34A; cInner = 0xFF4ADE80; }
+        else if (low.contains("хімер") || low.contains("химер") || low.contains("chimer")) { cOuter = 0xFFD97706; cInner = 0xFFFACC15; }
+        else if (low.contains("ерід") || low.contains("эрид") || low.contains("erid")) { cOuter = 0xFF4F46E5; cInner = 0xFFA5B4FC; }
+        else { cOuter = app.theme().accent; cInner = 0xFFE2E8F0; }
+
+        // Glowing FunTime sphere orb with ring & specular highlight
+        g.glow(x + 1, y + 1, 12, 12, 6, 4.5f, Theme.alpha(cOuter, 0.58f));
+        g.circle(x + 7, y + 7, 5.2f, cOuter);
+        g.circle(x + 6.4f, y + 6.4f, 3.6f, cInner);
+        g.circle(x + 5.2f, y + 5.0f, 1.4f, 0xE0FFFFFF);
+        g.ring(x + 7, y + 7, 5.6f, 0.9f, Theme.alpha(0xFFFFFFFF, 0.55f));
+    }
+
+    private void drawItemIconWithName(Gfx g, String itemId, String name, float x, float y) {
+        String low = name == null ? "" : name.toLowerCase();
+        boolean isSphere = "player_head".equals(itemId)
+                || low.contains("сфер") || low.contains("sphere")
+                || low.contains("талісман") || low.contains("талисман") || low.contains("talisman")
+                || low.contains("андромед") || low.contains("пандор") || low.contains("титан")
+                || low.contains("афін") || low.contains("афин") || low.contains("астре")
+                || low.contains("сатир") || low.contains("хімер") || low.contains("химер")
+                || low.contains("ерід") || low.contains("эрид");
+        if (isSphere) {
+            drawSphereIcon(g, name, x, y);
+            return;
+        }
+        drawItemIcon(g, itemId, x, y);
+    }
+
     private void drawItemIcon(Gfx g, String itemId, float x, float y) {
         if (itemId == null || itemId.isEmpty()) return;
         int col = materialColor(itemId, app.theme().accent);
@@ -222,10 +259,13 @@ public final class Hud {
         switch (id) {
             case "watermark" -> {
                 String rest = s.name + "  •  " + s.ping + " ms  •  " + s.fps + " FPS  •  " + LocalTime.now().format(TIME);
-                float a = g.width("GG Visuals", 13, true), w = a + g.width(rest, 13, false) + 34;
+                float a = g.width("GG Visuals", 13, true), w = a + g.width(rest, 13, false) + 60;
                 panel(g, w, 28);
-                g.text("GG Visuals", 12, 6, 13, accent, true);
-                g.text(rest, a + 22, 6, 13, white, false);
+                g.rect(9, 5, 22, 18, 5, Theme.alpha(accent, 0.28f));
+                g.border(9, 5, 22, 18, 5, 1.0f, accent);
+                g.text("GG", 11.5f, 7, 10, white, true);
+                g.text("Visuals", 36, 6, 13, accent, true);
+                g.text(rest, a + 48, 6, 13, white, false);
                 return new float[]{w, 28};
             }
             case "targethud" -> {
@@ -301,29 +341,25 @@ public final class Hud {
                 float cell = 24, gap = 3, pad = 10;
                 float w = pad * 2 + 9 * cell + 8 * gap;
                 float h = 26 + 3 * cell + 2 * gap + pad;
-                g.glow(0, 0, w, h, 9, 10, Theme.alpha(accent, 0.22f));
-                panel(g, w, h);
-                g.border(0, 0, w, h, 8, 1.1f, Theme.alpha(accent, 0.45f));
+                // Hollow neon frame + title bar only (real Minecraft 16x16 item textures render inside via HudRenderCallback!)
+                g.rect(0, 0, w, 23, 8, 0xD8101820);
+                g.rect(0, 6, 3, 12, 1.5f, accent);
                 g.text(l.tr("Інвентар", "Инвентарь", "Inventory"), 12, 5, 12, accent, true);
-                for (int r = 0; r < 3; r++) {
-                    for (int colIdx = 0; colIdx < 9; colIdx++) {
-                        int idx = r * 9 + colIdx;
-                        float sx = pad + colIdx * (cell + gap);
-                        float sy = 25 + r * (cell + gap);
-                        g.rect(sx, sy, cell, cell, 4.5f, 0x70080C12);
-                        g.border(sx, sy, cell, cell, 4.5f, 0.9f, Theme.alpha(0xFFFFFF, 0.10f));
-                        GameState.InvSlot sl = idx < s.inventory.size() ? s.inventory.get(idx) : null;
-                        if (sl == null || sl.itemId().isEmpty()) {
-                            if (sample && idx == 0) sl = new GameState.InvSlot("diamond_sword", 1);
-                            else if (sample && idx == 1) sl = new GameState.InvSlot("ender_pearl", 16);
-                            else if (sample && idx == 2) sl = new GameState.InvSlot("golden_apple", 8);
-                        }
-                        if (sl != null && !sl.itemId().isEmpty()) {
-                            drawItemIcon(g, sl.itemId(), sx + 5, sy + 5);
-                            if (sl.count() > 1) {
-                                String cnt = String.valueOf(sl.count());
-                                g.text(cnt, sx + cell - g.width(cnt, 8.5f, true) - 2, sy + cell - 10, 8.5f, 0xFFFFFFFF, true);
-                            }
+                g.border(0, 0, w, h, 8, 1.4f, Theme.alpha(accent, 0.72f));
+                if (sample) {
+                    // Editor preview slots (no live HudRenderCallback items in editor)
+                    g.rect(0, 23, w, h - 23, 6, 0x80080C12);
+                    for (int r = 0; r < 3; r++) {
+                        for (int colIdx = 0; colIdx < 9; colIdx++) {
+                            int idx = r * 9 + colIdx;
+                            float sx = pad + colIdx * (cell + gap);
+                            float sy = 25 + r * (cell + gap);
+                            g.rect(sx, sy, cell, cell, 4.5f, 0x70080C12);
+                            g.border(sx, sy, cell, cell, 4.5f, 0.9f, Theme.alpha(0xFFFFFF, 0.12f));
+                            if (idx == 0) drawItemIcon(g, "diamond_sword", sx + 5, sy + 5);
+                            else if (idx == 1) drawItemIcon(g, "totem_of_undying", sx + 5, sy + 5);
+                            else if (idx == 2) drawSphereIcon(g, "Сфера Андромеди", sx + 5, sy + 5);
+                            else if (idx == 3) drawItemIcon(g, "ender_pearl", sx + 5, sy + 5);
                         }
                     }
                 }

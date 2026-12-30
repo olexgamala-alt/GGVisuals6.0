@@ -85,8 +85,8 @@ final class Snapshot {
                     e.isInfiniteDuration() ? -1 : e.getDuration() / 20));
         for (int i = 9; i < 36; i++) {
             ItemStack st = p.getInventory().getItem(i);
-            if (st.isEmpty()) s.inventory.add(new GameState.InvSlot("", 0));
-            else s.inventory.add(new GameState.InvSlot(BuiltInRegistries.ITEM.getKey(st.getItem()).getPath(), st.getCount()));
+            if (st.isEmpty()) s.inventory.add(new GameState.InvSlot("", "", 0));
+            else s.inventory.add(new GameState.InvSlot(BuiltInRegistries.ITEM.getKey(st.getItem()).getPath(), st.getHoverName().getString(), st.getCount()));
         }
         for (int i = 0; i < 9; i++) {
             ItemStack stack = p.getInventory().getItem(i);
