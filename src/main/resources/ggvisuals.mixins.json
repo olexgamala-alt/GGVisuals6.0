@@ -10,8 +10,7 @@
     "SkyMixin",
     "HandsMixin",
     "CrosshairMixin",
-    "StretchMixin",
-    "CapeMixin"
+    "StretchMixin"
   ],
   "injectors": { "defaultRequire": 1 }
 }
