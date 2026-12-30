@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "ggvisuals",
+  "version": "${version}",
+  "name": "GG Visuals",
+  "description": "GG Visuals client: menu, visuals, tools and HUD.",
+  "environment": "client",
+  "entrypoints": { "client": ["dev.ggvisuals.mc.GGVisualsClient"] },
+  "mixins": ["ggvisuals.mixins.json"],
+  "depends": { "fabricloader": ">=0.18", "minecraft": "1.21.11", "java": ">=21", "fabric-api": "*" }
+}
