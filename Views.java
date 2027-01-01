@@ -8,9 +8,9 @@ final class Views {
     private static final int WHITE = 0xFFF2F4F8, GREY = 0xFF9AA6B2, PANEL = 0xE0182229;
     private final App app;
     private final float[][] stars = new float[90][3];
-    private final float[] scroll = new float[4], maxScroll = new float[4], columnX = new float[4];
-    private final boolean[] collapsed = new boolean[4];
-    private final String[] expanded = new String[4];
+    private final float[] scroll = new float[3], maxScroll = new float[3], columnX = new float[3];
+    private final boolean[] collapsed = new boolean[3];
+    private final String[] expanded = new String[3];
     private String search = "", nick = "", password = "", selected = "", status = "";
     private float columnsScale = 1;
     private boolean themeOpen, confirmReset;
@@ -171,6 +171,7 @@ final class Views {
             case "SOUNDS", "hitsound", "keysound", "consumesound" -> { g.rect(2, 5, 4, 6, 1, c); g.tri(5, 5, 10, 2, 10, 14, c); g.line(12.5f, 5.5f, 12.5f, 10.5f, 1.4f, c); g.line(15, 3.5f, 15, 12.5f, 1.4f, c); }
             case "capes" -> { g.rect(4, 2, 8, 12, 1.5f, c); g.line(6, 5, 10, 5, 1.2f, PANEL); g.line(6, 8, 10, 8, 1.2f, PANEL); }
             case "packs" -> { g.rect(2, 3, 12, 10, 2, c); g.line(2, 6.5f, 14, 6.5f, 1.4f, PANEL); g.rect(6, 5.5f, 4, 2, 0.8f, c); }
+            case "zoom" -> { g.ring(7, 7, 4.5f, 1.7f, c); g.line(10.2f, 10.2f, 14.5f, 14.5f, 2.0f, c); }
             case "stretch" -> { g.border(1, 3, 14, 10, 2, 1.5f, c); g.line(4, 8, 12, 8, 1.5f, c); g.line(4, 8, 6, 6, 1.3f, c); g.line(12, 8, 10, 6, 1.3f, c); }
             case "lume" -> { g.circle(8, 8, 3, c); for (int i = 0; i < 8; i++) { double a = i * Math.PI / 4; g.circle(8 + 6 * (float) Math.cos(a), 8 + 6 * (float) Math.sin(a), 1, c); } }
             case "hitcolor" -> { g.circle(8, 8, 5.5f, c); g.line(5, 5, 11, 11, 1.5f, PANEL); g.line(11, 5, 5, 11, 1.5f, PANEL); }
@@ -433,7 +434,7 @@ final class Views {
         float fade = app.anim("fade", 1);
         if (!state.world) background(g);
         g.rect(0, 0, app.vw, app.vh, 0, Theme.alpha(0x05080C, 0.45f * fade));
-        float total = 4 * 250 + 3 * 16, x0 = app.vw / 2 - total / 2, y0 = 60 + (1 - fade) * 16;
+        float total = 3 * 250 + 2 * 18, x0 = app.vw / 2 - total / 2, y0 = 60 + (1 - fade) * 16;
         // GG Logo Badge + Menu Style switcher at top
         int acc = app.theme().accent;
         g.glow(x0, 12, 34, 30, 8, 12, Theme.alpha(acc, menuStyle() == 2 ? 0.65f : 0.30f));
@@ -443,7 +444,7 @@ final class Views {
         g.text("GG Visuals", x0 + 44, 17, 16, WHITE, true);
         button(g, "mstyle", menuStyleLabel(), x0 + total - 134, 11, 134, 32, false, this::cycleMenuStyle);
         Feature.Column[] cols = Feature.Column.values();
-        for (int c = 0; c < 4; c++) column(g, c, cols[c], x0 + c * 266, y0);
+        for (int c = 0; c < 3; c++) column(g, c, cols[c], x0 + c * 268, y0);
 
         // Bottom bar.
         float by = app.vh - 62, bx = app.vw / 2 - 532;
@@ -480,7 +481,7 @@ final class Views {
         g.rect(x, y, 250, 44 + view, 12, panelColor());
         if (menuStyle() == 2) g.border(x, y, 250, 44 + view, 12, 1.2f, Theme.alpha(accent, 0.65f));
         icon(g, col.name(), x + 14, y + 14, 1, accent);
-        String title = switch (col) { case VISUALS -> "Visuals"; case TOOLS -> "Tools"; case HUD -> "HUD"; case SOUNDS -> "Sounds"; };
+        String title = switch (col) { case VISUALS -> "Visuals"; case HUD -> "HUD"; case SOUNDS -> "Sounds"; };
         g.text(title, x + 40, y + 13, 14, WHITE, true);
         g.text(String.valueOf(list.size()), x + 206, y + 14, 12, GREY, false);
         chevron(g, x + 232, y + 22, open, GREY);
@@ -581,7 +582,7 @@ final class Views {
 
     void scroll(float x, float y, float delta) {
         if (app.screen == App.Screen.CLIENT) {
-            for (int c = 0; c < 4; c++)
+            for (int c = 0; c < 3; c++)
                 if (x >= columnX[c] && x < columnX[c] + 250 * columnsScale)
                     scroll[c] = Math.max(0, Math.min(maxScroll[c], scroll[c] - delta * 34));
         } else if (app.screen == App.Screen.ACCOUNTS) {

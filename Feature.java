@@ -5,7 +5,7 @@ import java.util.List;
 
 /** Declarative description of a feature and its settings. */
 public final class Feature {
-    public enum Column { VISUALS, TOOLS, HUD, SOUNDS }
+    public enum Column { VISUALS, HUD, SOUNDS }
     public enum Kind { SLIDER, CHOICE, TEXT, KEY, NOTE }
 
     public record Setting(Kind kind, String key, String[] label, float min, float max, float def,
@@ -106,9 +106,16 @@ public final class Feature {
                 .slider("size", 50, 150, 90, size)
                 .note("Видно від 3-ї особи (F5)", "Видно от 3-го лица (F5)", "Third person only (F5)"));
         f.add(of(Column.VISUALS, "sky", "Sky", false).choice("style", style,
-                l("Захід", "Закат", "Sunset"), l("Сяйво", "Сияние", "Aurora"),
-                l("Ніч", "Ночь", "Night"), l("Рожеве", "Розовое", "Rose"),
-                l("Бірюза", "Бирюза", "Aqua"), l("Багряний", "Багровый", "Crimson")));
+                l("Персиковий захід", "Персиковый закат", "Peach Sunset"),
+                l("Небула Космос", "Небула Космос", "Nebula Galaxy"),
+                l("Смарагд. сяйво", "Изумр. сияние", "Emerald Aurora"),
+                l("Місячна ніч", "Лунная ночь", "Moonlit Night"),
+                l("Рожеве", "Розовое", "Rose"),
+                l("Багряний", "Багровый", "Crimson")));
+        f.add(of(Column.VISUALS, "zoom", "Zoom", true)
+                .key("hold", "Клавіша зуму", "Клавиша зума", "Zoom key")
+                .slider("factor", 20, 80, 35, "Наближення %", "Приближение %", "Zoom %")
+                .note("Утримуйте клавішу для приближення", "Удерживайте клавишу для зума", "Hold key to zoom"));
         f.add(of(Column.VISUALS, "stretch", "Stretch", false).choice("preset", l("Формат", "Формат", "Preset"),
                 l("Свій", "Свой", "Custom"), l("4:3", "4:3", "4:3"),
                 l("5:4", "5:4", "5:4"), l("16:10", "16:10", "16:10"),
@@ -124,29 +131,7 @@ public final class Feature {
                         l("Удар", "Удар", "Punch"), l("Нахил", "Наклон", "Tilt"))
                 .slider("x", -150, 150, 0, "X", "X", "X")
                 .slider("y", -150, 150, 0, "Y", "Y", "Y")
-                .slider("scale", 30, 220, 100, "Масштаб", "Масштаб", "Scale")
-                .choice("glint", l("Сяйво чар", "Сияние чар", "Glint"),
-                        l("Стандарт", "Стандарт", "Vanilla"), l("Синій", "Синий", "Blue"),
-                        l("Червоний", "Красный", "Red"), l("Зелений", "Зелёный", "Green"),
-                        l("Жовтий", "Жёлтый", "Yellow"), l("Білий", "Белый", "White"))
-                .note("Перемикає колір чар одразу з меню", "Переключает цвет чар прямо из меню", "Switches glint live from menu"));
-
-        // TOOLS
-        f.add(of(Column.TOOLS, "autosprint", "AutoSprint", true).choice("mode", l("Режим", "Режим", "Mode"),
-                l("Вперед", "Вперёд", "Forward"), l("Будь-який рух", "Любое движение", "Any movement")));
-        f.add(of(Column.TOOLS, "elytraswap", "ElytraSwap", false)
-                .key("swap", "Перемкнути", "Переключить", "Swap")
-                .note("Повертає попередній слот", "Возвращает прошлый слот", "Restores previous hotbar slot"));
-        f.add(of(Column.TOOLS, "clickpearl", "ClickPearl", false)
-                .key("throw", "Кинути перл", "Кинуть перл", "Throw pearl")
-                .note("Плавне перемикання для античіту", "Плавное переключение для античита", "Delayed legit swap"));
-        f.add(of(Column.TOOLS, "bow", "BowOptimizer", false).choice("mode", l("Режим", "Режим", "Mode"),
-                l("Повільний", "Медленный", "Slow"), l("Середній", "Средний", "Medium"), l("Швидкий", "Быстрый", "Fast")));
-        Feature msg = of(Column.TOOLS, "buttonmsg", "ButtonMessages", false);
-        for (int i = 1; i <= 5; i++)
-            msg.text("t" + i, "", "Текст " + i, "Текст " + i, "Text " + i)
-               .key("k" + i, "Клавіша " + i, "Клавиша " + i, "Key " + i);
-        f.add(msg);
+                .slider("scale", 30, 220, 100, "Масштаб", "Масштаб", "Scale"));
 
         // HUD
         for (String[] h : new String[][]{{"watermark", "WaterMark"}, {"targethud", "TargetHUD"}, {"potions", "Potions"},
@@ -154,7 +139,7 @@ public final class Feature {
             f.add(of(Column.HUD, h[0], h[1], true));
         f.add(of(Column.HUD, "notifications", "Notifications", true));
 
-        // SOUNDS (HitSounds only, per user request)
+        // SOUNDS
         f.add(of(Column.SOUNDS, "hitsound", "HitSounds", true)
                 .choice("style", style,
                         l("Дзвін", "Звон", "Bell"), l("Поп", "Поп", "Pop"),

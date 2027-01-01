@@ -1,60 +1,44 @@
 package dev.ggvisuals.mc;
 
 import dev.ggvisuals.core.App;
-import dev.ggvisuals.core.Feature;
 import dev.ggvisuals.core.Font;
 import dev.ggvisuals.core.Keys;
 import java.util.HashSet;
 import java.util.Set;
 import net.fabricmc.api.ClientModInitializer;
-import net.fabricmc.fabric.api.resource.ResourceManagerHelper;
-import net.fabricmc.fabric.api.resource.ResourcePackActivationType;
-import java.util.ArrayList;
-import java.util.List;
-import net.minecraft.resources.Identifier;
-import net.minecraft.server.packs.repository.PackRepository;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.world.item.ItemStack;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.ItemStack;
 import org.lwjgl.glfw.GLFW;
 
 public final class GGVisualsClient implements ClientModInitializer {
     public static App app;
-    private static Tools tools;
     private static Snapshot snapshot;
     private static GlGfx gfx;
-    private static boolean failed, leftDown, rightDown;
-    private static int lastGlint = -1;
-    private static final String[] GLINT_PACKS = {"glint_blue", "glint_red", "glint_green", "glint_yellow", "glint_white"};
+    private static boolean failed, leftDown, rightDown, appliedNightVision;
+    private static float zoomCurrent = 1.0f;
     private static final Set<Integer> held = new HashSet<>();
 
     @Override
     public void onInitializeClient() {
         app = new App(FabricLoader.getInstance().getConfigDir().resolve("ggvisuals/settings.properties"), new GamePlatform());
-        app.cfg.remove("acc.active"); // the game starts with the launcher account again
-        tools = new Tools(app);
+        app.cfg.remove("acc.active");
         snapshot = new Snapshot();
         HudRenderCallback.EVENT.register((graphics, deltaTracker) -> renderInventoryItems(graphics));
-
-        FabricLoader.getInstance().getModContainer("ggvisuals").ifPresent(mod -> {
-            for (String p : new String[]{"glint_blue", "glint_red", "glint_green", "glint_yellow", "glint_white"}) {
-                ResourceManagerHelper.registerBuiltinResourcePack(
-                        Identifier.fromNamespaceAndPath("ggvisuals", p), mod, ResourcePackActivationType.NORMAL);
-            }
-        });
-
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             if (mc.screen instanceof TitleScreen && !failed) mc.setScreen(new GGScreen(App.Screen.MENU));
-            tools.tick();
-            syncGlintPack(mc);
+            tickNightVision(mc);
         });
         AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
             if (level.isClientSide() && player == Minecraft.getInstance().player && entity instanceof LivingEntity) {
@@ -65,42 +49,22 @@ public final class GGVisualsClient implements ClientModInitializer {
         });
     }
 
-
-    private static void syncGlintPack(Minecraft mc) {
-        if (app == null || mc.options == null || mc.getOverlay() != null) return;
-        int want = app.on("hands") ? app.choice("hands", "glint") : 0;
-        if (lastGlint == -1) {
-            lastGlint = want;
-            if (want == 0) return;
-        } else if (want == lastGlint) {
+    private static void tickNightVision(Minecraft mc) {
+        LocalPlayer p = mc.player;
+        if (p == null) {
+            appliedNightVision = false;
             return;
         }
-        lastGlint = want;
-        try {
-            PackRepository repo = mc.getResourcePackRepository();
-            repo.reload();
-            List<String> selected = new ArrayList<>(repo.getSelectedIds());
-            boolean changed = selected.removeIf(id -> id.startsWith("ggvisuals:glint_") || id.equals("glint_blue")
-                    || id.equals("glint_red") || id.equals("glint_green") || id.equals("glint_yellow") || id.equals("glint_white"));
-            if (want > 0 && want <= GLINT_PACKS.length) {
-                String packName = GLINT_PACKS[want - 1];
-                String match = null;
-                for (String avail : repo.getAvailableIds()) {
-                    if (avail.equals("ggvisuals:" + packName) || avail.endsWith(":" + packName) || avail.equals(packName)) {
-                        match = avail;
-                        break;
-                    }
-                }
-                if (match != null && !selected.contains(match)) {
-                    selected.add(match);
-                    changed = true;
-                }
+        if (app != null && app.on("lume")) {
+            var existing = p.getEffect(MobEffects.NIGHT_VISION);
+            if (existing == null || existing.getDuration() < 220) {
+                p.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, 300, 0, false, false, false));
+                appliedNightVision = true;
             }
-            if (changed) {
-                repo.setSelected(selected);
-                mc.options.updateResourcePacks(repo);
-            }
-        } catch (Throwable ignored) { }
+        } else if (appliedNightVision) {
+            p.removeEffect(MobEffects.NIGHT_VISION);
+            appliedNightVision = false;
+        }
     }
 
     public static void playHitSound() {
@@ -122,7 +86,6 @@ public final class GGVisualsClient implements ClientModInitializer {
             default -> Math.max(0.55f, Math.min(1.65f, 100f / Math.max(40f, app.value("stretch", "value"))));
         };
     }
-
 
     private static void renderInventoryItems(GuiGraphics graphics) {
         if (app == null || failed || !app.on("inventory")) return;
@@ -149,8 +112,7 @@ public final class GGVisualsClient implements ClientModInitializer {
         float sPx = k * unit;
 
         float cell = 24f, gap = 3f, pad = 10f;
-        // Translucent dark backdrop behind the 9x3 grid slots
-        float gx0 = (pxX) / (float) guiScale;
+        float gx0 = pxX / (float) guiScale;
         float gy0 = (pxY + 23f * sPx) / (float) guiScale;
         float gx1 = (pxX + (pad * 2f + 9f * cell + 8f * gap) * sPx) / (float) guiScale;
         float gy1 = (pxY + (26f + 3f * cell + 2f * gap + pad) * sPx) / (float) guiScale;
@@ -170,7 +132,6 @@ public final class GGVisualsClient implements ClientModInitializer {
 
                 ItemStack stack = mc.player.getInventory().getItem(slot);
                 if (stack.isEmpty()) continue;
-                // Center real 16x16 Minecraft item texture (with custom resourcepack / sphere / talisman skins!)
                 int ix = Math.round((cx + (cs - 16f * (float) guiScale) / 2f) / (float) guiScale);
                 int iy = Math.round((cy + (cs - 16f * (float) guiScale) / 2f) / (float) guiScale);
                 graphics.renderItem(stack, ix, iy);
@@ -188,21 +149,38 @@ public final class GGVisualsClient implements ClientModInitializer {
         return 0xFF000000 | (r << 16) | (g << 8) | bl;
     }
 
-    /** Sky colour for the Sky feature, or 0 to keep the game's own. */
+    /** Smooth FOV multiplier for Zoom feature (1.0 = normal). */
+    public static float zoomMultiplier() {
+        if (app == null || !app.on("zoom")) {
+            zoomCurrent += (1.0f - zoomCurrent) * 0.22f;
+            return zoomCurrent;
+        }
+        Minecraft mc = Minecraft.getInstance();
+        long win = GLFW.glfwGetCurrentContext();
+        int k = app.key("zoom", "hold");
+        if (k == Keys.NONE) k = GLFW.GLFW_KEY_C;
+        boolean holding = mc.screen == null && win != 0 && GLFW.glfwGetKey(win, k) == GLFW.GLFW_PRESS;
+        float target = holding ? Math.max(0.18f, Math.min(0.85f, app.value("zoom", "factor") / 100f)) : 1.0f;
+        zoomCurrent += (target - zoomCurrent) * 0.20f;
+        if (Math.abs(zoomCurrent - target) < 0.002f) zoomCurrent = target;
+        return zoomCurrent;
+    }
+
+    /** Sky colour matching the 4 uploaded sky presets, or 0 to keep vanilla. */
     public static int skyColor() {
         if (app == null || !app.on("sky")) return 0;
         double t = GLFW.glfwGetTime();
         int st = app.choice("sky", "style");
         return switch (st) {
-            case 0 -> blend(0xFFE8734A, 0xFFFFB26B, (float) (Math.sin(t * 0.35) * 0.5 + 0.5));
+            case 0 -> blend(0xFFF5A39B, 0xFF6B8DD6, (float) (Math.sin(t * 0.22) * 0.5 + 0.5));
             case 1 -> {
-                float p = (float) (Math.sin(t * 0.45) * 0.5 + 0.5);
-                yield p < 0.5f ? blend(0xFF0EA5E9, 0xFF2DD4BF, p * 2f) : blend(0xFF2DD4BF, 0xFF8B5CF6, (p - 0.5f) * 2f);
+                float p = (float) (Math.sin(t * 0.32) * 0.5 + 0.5);
+                yield p < 0.5f ? blend(0xFF4A1238, 0xFF1F2B6B, p * 2f) : blend(0xFF1F2B6B, 0xFF147A8F, (p - 0.5f) * 2f);
             }
-            case 2 -> blend(0xFF060B24, 0xFF141B4D, (float) (Math.sin(t * 0.25) * 0.5 + 0.5));
-            case 3 -> blend(0xFFE879F9, 0xFFF472B6, (float) (Math.sin(t * 0.4) * 0.5 + 0.5));
-            case 4 -> blend(0xFF14B8A6, 0xFF38BDF8, (float) (Math.sin(t * 0.35) * 0.5 + 0.5));
-            default -> blend(0xFF7F1D1D, 0xFFDC2626, (float) (Math.sin(t * 0.3) * 0.5 + 0.5));
+            case 2 -> blend(0xFF061614, 0xFF0F6B5D, (float) (Math.sin(t * 0.30) * 0.5 + 0.5));
+            case 3 -> blend(0xFF14181F, 0xFF28303D, (float) (Math.sin(t * 0.18) * 0.5 + 0.5));
+            case 4 -> blend(0xFFE879F9, 0xFFF472B6, (float) (Math.sin(t * 0.40) * 0.5 + 0.5));
+            default -> blend(0xFF7F1D1D, 0xFFDC2626, (float) (Math.sin(t * 0.30) * 0.5 + 0.5));
         };
     }
 
@@ -269,16 +247,6 @@ public final class GGVisualsClient implements ClientModInitializer {
         boolean active = mc.screen == null && mc.player != null && mc.gameMode != null;
         if (pressed(window, app.menuKey(), active)) {
             mc.setScreen(new GGScreen(App.Screen.CLIENT));
-            return;
-        }
-        for (Feature f : app.features) {
-            for (Feature.Setting s : f.settings) {
-                if (s.kind() != Feature.Kind.KEY || !pressed(window, app.key(f.id, s.key()), active)) continue;
-                if (!app.on(f.id)) continue;
-                if (s.key().equals("throw")) tools.throwPearl();
-                else if (s.key().equals("swap")) tools.toggleElytra();
-                else if (s.key().startsWith("k")) tools.send(app.text(f.id, "t" + s.key().substring(1)));
-            }
         }
     }
 }
